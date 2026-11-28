@@ -28,6 +28,7 @@ end
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Apps that bundle JavaScript (esbuild, Bun, Vite, webpack)](#apps-that-bundle-javascript-esbuild-bun-vite-webpack)
+- [Hiding by class](#hiding-by-class)
 - [Writing tests](#writing-tests)
 - [API](#api)
 - [Action Cable and Turbo Stream broadcasts](#action-cable-and-turbo-stream-broadcasts)
@@ -172,6 +173,16 @@ export default options => ({
 })
 ```
 
+## Hiding by class
+
+Assertions and finders skip what the page hides with the `hidden` attribute, an inline `display: none`, a closed `<dialog>` or `<details>`, and elements such as `<template>`. rails-jsdom does not apply stylesheets, so an element that the app's CSS hides, such as one with a `.hide` utility class, counts as visible. Name those selectors in `test/test_helper.rb` after `require "rails_jsdom"`:
+
+```ruby
+RailsJsdom.hidden_selectors = [ ".hide", "wa-dialog:not([open])" ]
+```
+
+An element matching one of them is hidden, with everything inside it. Only list selectors that always hide what they match.
+
 ## Writing tests
 
 Inherit from `RailsJsdom::TestCase`, which is an `ActionDispatch::IntegrationTest`, so fixtures, `sign_in` helpers that post to your session controller, `perform_enqueued_jobs` and all Rails assertions work as usual.
@@ -257,6 +268,7 @@ The full API reference is at **[jakehow.github.io/rails-jsdom](https://jakehow.g
 | [`stub_fetch`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-stub_fetch) | Answers a page request without Rails |
 | [`stub_layout`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-stub_layout) | Gives elements matching a selector, and ranges inside them, a box instead of 0x0, for a test whose page waits for a real measurement |
 | [`page_text`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-page_text) | The visible text of the page or the current `within` scope |
+| [`header`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-header) | Sends a header, such as a phone's `User-Agent`, with every request Rails receives from then on: visits and the requests pages make. A request that sets the header itself keeps its own value. Like rack_test's `page.driver.header` |
 
 `assert_dom`, `assert_select` and `css_select` work as in any Rails test and read the live page.
 
@@ -309,7 +321,7 @@ CI needs Node and your app's npm packages before the tests run:
 
 See [what you lose](#trade-offs-compared-with-system-tests). In addition:
 
-- jsdom lacks some browser APIs, so the runtime stubs the common ones to keep controllers working: `matchMedia` never matches, `IntersectionObserver` and `ResizeObserver` never report, scrolling does nothing, stylesheets and images fire `load` without being fetched, and the clipboard, Fullscreen API, `DataTransfer` and form-associated custom elements are provided. The page behaves as a desktop browser without touch. A page that needs another missing API needs a small stub in your controller or test.
+- jsdom lacks some browser APIs, so the runtime stubs the common ones to keep controllers working: `matchMedia` never matches, `IntersectionObserver` and `ResizeObserver` never report, scrolling does nothing, stylesheets and images fire `load` without being fetched, and the clipboard, Fullscreen API, `DataTransfer`, a submit button's `formMethod`, `contentEditable` and form-associated custom elements are provided. The page behaves as a desktop browser without touch. A page that needs another missing API needs a small stub in your controller or test.
 - On a page loaded with `mount_html`, a link or form that leads to a full app page fails. Start such tests from a real page with `visit`.
 - Stimulus outlets are not tested yet.
 

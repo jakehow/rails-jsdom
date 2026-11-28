@@ -36,6 +36,14 @@ RailsJsdom.esbuild_config = "test/rails_jsdom.esbuild.mjs"
 - rails-jsdom bundles the entry with esbuild. If the build fails on syntax only the app's bundler understands (`import.meta.glob`, `?raw` or `?url` imports, `require.context`, JSX in `.js` files, aliases, `define`d globals), add `esbuild_config`: a module whose default export takes the esbuild options and returns them with the plugins, loaders and defines needed. Put new plugins before `options.plugins`. The README has a Vite example.
 - A page that throws because jsdom lacks a browser API the app's libraries call (for example the Web Animations API) needs a stub; add it as an esbuild `banner` in the same config.
 
+### Apps that hide elements with CSS classes
+
+rails-jsdom does not apply stylesheets. If the app hides elements with a class or another selector whose CSS always means `display: none` or `visibility: hidden` (a `.hide` utility class, a closed custom-element dialog), list them in `test/test_helper.rb` so assertions treat them as hidden:
+
+```ruby
+RailsJsdom.hidden_selectors = [ ".hide", "wa-dialog:not([open])" ]
+```
+
 ## Write an interaction test
 
 ```ruby
@@ -68,6 +76,7 @@ end
 - Requests to other hosts fail like a network error. Answer them with `stub_fetch` after the page loads.
 - Broadcasts made with `broadcast_*_later` arrive when the test performs the jobs, for example `perform_enqueued_jobs { click_on "Post" }`.
 - `using_session(:name) { ... }` runs a block as another user with their own cookies and page.
+- `header "User-Agent", "..."` sends a header with every later request, for tests that system tests ran with a phone's user agent or a header set through `page.driver`.
 
 ## Convert a system test suite
 
@@ -91,7 +100,7 @@ Work through `test/system/` one file at a time.
    - an unexpected dialog: wrap the action in the matching `accept_*` or `dismiss_*`;
    - a request to another host: stub it with `stub_fetch`;
    - a missing browser API: stub it in the test with `execute_script`;
-   - an element found more than once: scope it with `within` or pass `match: :first`.
+   - an element found more than once: scope it with `within` or pass `match: :first`. Actions already skip disabled and hidden matches when one visible, enabled match remains. An action whose every match is hidden fails, except `attach_file` on a hidden file field.
 7. **When `test/system/` is empty,** remove `ApplicationSystemTestCase`, the `capybara` and `selenium-webdriver` gems, and the CI steps that installed a browser.
 
 Interaction tests are faster than system tests, so do not merge tests to save time. Keep one behaviour per test. Group checks of the same result into one test only when they would otherwise repeat the same steps.
