@@ -59,6 +59,7 @@ module RailsJsdom
         entry: app_path(entry),
         esbuild: app_path(esbuild_config),
         modules: modules,
+        missing: missing_modules,
         stubs: remote_modules,
         directories: directories,
         horizon: TIMER_HORIZON,
@@ -67,7 +68,11 @@ module RailsJsdom
     end
 
     def modules
-      packages.reject { |_name, path| path.match?(REMOTE) }.transform_values { |path| Rails.application.assets.load_path.find(path)&.path&.to_s }
+      local_packages.transform_values { |path| asset_file(path) }
+    end
+
+    def missing_modules
+      local_packages.reject { |_name, path| asset_file(path) }
     end
 
     def remote_modules
@@ -109,6 +114,14 @@ module RailsJsdom
     def packages
       importmap = Rails.application.try(:importmap)
       importmap ? importmap.packages.transform_values(&:path) : {}
+    end
+
+    def local_packages
+      packages.reject { |_name, path| path.match?(REMOTE) }
+    end
+
+    def asset_file(path)
+      Rails.application.assets.load_path.find(path)&.path&.to_s
     end
 
     def importmap_directories

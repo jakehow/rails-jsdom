@@ -74,6 +74,20 @@ class RailsJsdomTest < ActiveSupport::TestCase
     assert_equal({ "missing" => nil }, RailsJsdom.modules)
   end
 
+  test ".missing_modules names each local pin without an asset, with the file it points to" do
+    Rails.application.importmap.stubs(:packages).returns("blocks/pele" => stub(path: "pele_block.js"), "@hotwired/stimulus" => stub(path: "stimulus.min.js"), "lucide" => stub(path: "https://cdn.example.com/lucide.js"))
+    Rails.application.assets.load_path.stubs(:find).with("pele_block.js").returns(nil)
+    Rails.application.assets.load_path.stubs(:find).with("stimulus.min.js").returns(stub(path: Pathname("/gems/stimulus.min.js")))
+
+    assert_equal({ "blocks/pele" => "pele_block.js" }, RailsJsdom.missing_modules)
+  end
+
+  test ".setup sends Node the pins without an asset" do
+    RailsJsdom.stubs(:missing_modules).returns("blocks/pele" => "pele_block.js")
+
+    assert_equal({ "blocks/pele" => "pele_block.js" }, RailsJsdom.setup.fetch(:missing))
+  end
+
   test ".modules leaves out remote pins" do
     Rails.application.importmap.stubs(:packages).returns("lucide" => stub(path: "https://cdn.example.com/lucide.js"))
 
