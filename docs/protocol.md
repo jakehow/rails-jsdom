@@ -60,7 +60,7 @@ Reads answer at once and do not change the page.
 
 | Command | Fields | Result |
 | --- | --- | --- |
-| `setup` | `root`, `controllers`, `entry`, `esbuild`, `modules`, `stubs`, `directories`, `horizon`, `hidden` | `{}` once the Stimulus bundle is built. Sent once, first. See [Setup](#setup). |
+| `setup` | `root`, `controllers`, `entry`, `esbuild`, `modules`, `missing`, `stubs`, `directories`, `horizon`, `hidden` | `{}` once the Stimulus bundle is built. Sent once, first. See [Setup](#setup). |
 | `snapshot` | *scope* | `{ html, text, url, title }`: the HTML and visible text of the page or scope, and the page's URL and title |
 | `query` | `strategy` (`"css"`, `"field"`, `"button"` or `"link"`), `locator` (or `null` for every element of that kind), *scope* | An array of [element descriptions](#element-descriptions) |
 | `read` | `handle` | One element description |
@@ -109,6 +109,7 @@ An action fails if the page threw an error, rejected a promise, showed an unexpe
 | `entry` | The app's entry module, for an app that bundles its JavaScript, or `null`. It runs on every page in place of the importmap's `application` module, and a bare `import()` that no pin resolves is bundled from `node_modules` instead of failing when it runs. An `import()` of a URL still loads only when it runs. |
 | `esbuild` | A module of the app, or `null`. Its default export receives the esbuild build options and returns them, or a promise of them, before the bundle is built. |
 | `modules` | The importmap pins that resolve to local files, as `{ name: path }` |
+| `missing` | The local importmap pins whose file is not in the asset load path, as `{ name: file }`. Importing one throws an error that names the pin and its file when the import runs, unless a `pin_all_from` directory has a file of that name, which importmap-rails maps it to instead. |
 | `stubs` | The pin names that resolve to other hosts. They are bundled as empty modules. |
 | `directories` | The importmap `pin_all_from` directories, as `{ prefix: path }` |
 | `horizon` | How far ahead, in milliseconds, settling runs timers |

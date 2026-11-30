@@ -20,6 +20,7 @@ const SETUP = {
     "@hotwired/stimulus": path.join(APP, "vendor/stimulus.js"),
     "@hotwired/turbo-rails": path.join(APP, "vendor/turbo.js")
   },
+  missing: {},
   stubs: ["remote-analytics"],
   directories: { lib: path.join(APP, "app/javascript/lib") },
   horizon: 1000,
