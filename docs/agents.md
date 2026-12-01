@@ -34,7 +34,19 @@ RailsJsdom.esbuild_config = "test/rails_jsdom.esbuild.mjs"
 - Set `entry` to the module the bundler starts from (the bundler's config names it).
 - Set `register_controllers = false` when that entry registers the Stimulus controllers itself, which it almost always does. Leave it out only if controllers are registered nowhere in the entry.
 - rails-jsdom bundles the entry with esbuild. If the build fails on syntax only the app's bundler understands (`import.meta.glob`, `?raw` or `?url` imports, `require.context`, JSX in `.js` files, aliases, `define`d globals), add `esbuild_config`: a module whose default export takes the esbuild options and returns them with the plugins, loaders and defines needed. Put new plugins before `options.plugins`. The README has a Vite example.
-- A page that throws because jsdom lacks a browser API the app's libraries call (for example the Web Animations API) needs a stub; add it as an esbuild `banner` in the same config.
+- A page that throws because jsdom lacks a browser API the app's libraries call (for example the Web Animations API) needs a stub or a fake: see the next section.
+
+### Apps that need a browser API jsdom lacks
+
+rails-jsdom provides `Headers`, `Request`, `Response`, `structuredClone` and `crypto.subtle` from Node, and the stubs listed under [Limits](#limits). It installs no other fake. For anything else:
+
+- **A stub or a fake in plain JavaScript** (a few lines of your own, or a package such as `fake-indexeddb` for `indexedDB`): put it in a file, for example `test/rails_jsdom.page.js` with `import "fake-indexeddb/auto"`, and add that file's absolute path to `inject` in the `esbuild_config` module. An importmap app can set `esbuild_config` too. The file runs in the page with the app's JavaScript, so its timers are on the virtual clock.
+- **An object that only Node can make** (a class Node has and jsdom lacks, or a Web Worker on a real thread): set `RailsJsdom.page_setup = "test/rails_jsdom.page_setup.mjs"`. The module's default export is called in Node for every page, before the page's scripts, as `pageSetup(window, { track, session })`:
+  - Put the object on `window`.
+  - Pass every promise for work that ends outside the page to `track`, or actions will not wait for it.
+  - Keep what must outlive a `visit` in `session`, a `Map` that is empty in the next test.
+  - Return a function to clean up when the page closes.
+- **Only one test needs it:** stub it in that test with `execute_script` after the page loads.
 
 ### Apps that hide elements with CSS classes
 
@@ -67,7 +79,7 @@ end
 
 - Put the test in `test/interactions/` and subclass `RailsJsdom::TestCase`. It is an `ActionDispatch::IntegrationTest`, so fixtures, `perform_enqueued_jobs` and Rails assertions work.
 - Sign in the way the app's integration tests do, usually by posting to the session controller.
-- Every action settles the page before it returns: timers up to one second ahead have run, no request is pending, and every Action Cable message the server has sent has reached the page. Never add `sleep`, waits or retries.
+- Every action settles the page before it returns: timers up to one second ahead have run, no request or queued browser task is pending, and every Action Cable message the server has sent has reached the page. Never add `sleep`, waits or retries.
 - Time is virtual and shared: Ruby's time is frozen at the start of the test, and the page's `Date` follows the page's clock. Use `travel` or `travel_to` to move time; the page catches up before the next command.
 - Broadcasts must come from the test, a page request or `perform_enqueued_jobs`. A broadcast from another thread fails the next command.
 - An error in connection or channel code that no `rescue_from` handles fails the next command. Fix the error, or handle it with `rescue_from` if it is expected.
@@ -99,7 +111,7 @@ Work through `test/system/` one file at a time.
 6. **Run the converted file** with `bin/rails test test/interactions/<file>` and fix any failure before moving on. Typical failures:
    - an unexpected dialog: wrap the action in the matching `accept_*` or `dismiss_*`;
    - a request to another host: stub it with `stub_fetch`;
-   - a missing browser API: stub it in the test with `execute_script`;
+   - a missing browser API: stub it in the test with `execute_script`, or for every test as in [Apps that need a browser API jsdom lacks](#apps-that-need-a-browser-api-jsdom-lacks);
    - an element found more than once: scope it with `within` or pass `match: :first`. Actions already skip disabled and hidden matches when one visible, enabled match remains. An action whose every match is hidden fails, except `attach_file` on a hidden file field.
 7. **When `test/system/` is empty,** remove `ApplicationSystemTestCase`, the `capybara` and `selenium-webdriver` gems, and the CI steps that installed a browser.
 
@@ -160,6 +172,6 @@ Interaction tests are faster than system tests, so do not merge tests to save ti
 ## Limits
 
 - **No layout or painting.** Computed CSS, geometry, breakpoints, screenshots and drag and drop cannot be tested.
-- **Stubbed browser APIs.** jsdom lacks some browser APIs, so rails-jsdom stubs these: `matchMedia` never matches, `IntersectionObserver` and `ResizeObserver` never report, scrolling does nothing, `checkVisibility` is false for elements that assertions treat as hidden, `MessageChannel` delivers messages on the virtual clock, inserted stylesheet `<link>` elements, and images once their `src` is set, fire `load` without fetching anything, `URL.createObjectURL` returns a `blob:` URL nothing can fetch, `DataTransfer` and `ClipboardEvent` exist so a test can dispatch a paste, and `navigator.clipboard` drops writes. A page that needs another missing API needs a stub in the test.
+- **Stubbed browser APIs.** jsdom lacks some browser APIs, so rails-jsdom stubs these: `matchMedia` never matches, `IntersectionObserver` and `ResizeObserver` never report, scrolling does nothing, `checkVisibility` is false for elements that assertions treat as hidden, `MessageChannel` delivers messages on the virtual clock, inserted stylesheet `<link>` elements, and images once their `src` is set, fire `load` without fetching anything, `URL.createObjectURL` returns a `blob:` URL nothing can fetch, `DataTransfer` and `ClipboardEvent` exist so a test can dispatch a paste, and `navigator.clipboard` drops writes. `structuredClone` and `crypto.subtle` are Node's. A timeout of `Atomics.waitAsync` runs on the virtual clock. Pages have no Web Workers and no `indexedDB`. A page that needs another missing API needs a stub or a fake: see [Apps that need a browser API jsdom lacks](#apps-that-need-a-browser-api-jsdom-lacks).
 - **Remote importmap pins** load as empty modules. Vendor a pin with `bin/importmap pin --download` to test it.
 - **Requirements:** Ruby 3.3, 3.4 or 4.0, and Rails 8.1 with Turbo and Stimulus, and importmap with Propshaft or a JavaScript bundler. With importmap, Stimulus controllers must live under `app/javascript/controllers`.

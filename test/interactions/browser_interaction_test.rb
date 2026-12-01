@@ -135,6 +135,18 @@ class BrowserInteractionTest < RailsJsdom::TestCase
     assert_equal [ "Plain", "Urgent", %w[Plain Last] ], [ first(class: "note").text, first(class: %w[note urgent]).text, all(class: %w[note !urgent]).map(&:text) ]
   end
 
+  test "an action waits for work that the app's page_setup module does in Node" do
+    mount_html "<p id='out'>Waiting</p><script>greetFromNode('Ada').then(text => { document.getElementById('out').textContent = text })</script>"
+
+    assert_text "Hello Ada, from Node"
+  end
+
+  test "an action waits for crypto.subtle" do
+    mount_html "<p id='out'>Waiting</p><script>crypto.subtle.digest('SHA-256', new TextEncoder().encode('abc')).then(hash => { document.getElementById('out').textContent = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('') })</script>"
+
+    assert_text "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  end
+
   private
 
   def add_to_page(html)

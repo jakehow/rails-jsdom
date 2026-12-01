@@ -3,7 +3,7 @@
 const js = require("@eslint/js")
 const noComments = require("./eslint/no-comments")
 
-const node = { require: "readonly", setImmediate: "readonly", module: "writable", __dirname: "readonly", process: "readonly", Buffer: "readonly", console: "readonly", setTimeout: "readonly", Headers: "readonly", Request: "readonly", Response: "readonly", structuredClone: "readonly" }
+const node = { require: "readonly", setImmediate: "readonly", module: "writable", __dirname: "readonly", process: "readonly", Buffer: "readonly", console: "readonly", setTimeout: "readonly", Headers: "readonly", Request: "readonly", Response: "readonly", structuredClone: "readonly", CryptoKey: "readonly" }
 const browser = { window: "readonly", document: "readonly", fetch: "readonly" }
 
 module.exports = [
@@ -43,6 +43,7 @@ module.exports = [
     }
   },
   { files: ["lib/**/*.js", "eslint/**/*.js", "eslint.config.js", "test/runner/*.js", "test/eslint/*.js"], languageOptions: { sourceType: "commonjs", globals: node } },
+  { files: ["test/dummy/test/*.mjs", "test/runner/fixtures/*.mjs"], languageOptions: { sourceType: "module", globals: node } },
   { files: ["test/dummy/app/javascript/**/*.js", "test/runner/fixtures/app/{app,vendor}/**/*.js"], languageOptions: { sourceType: "module", globals: browser } },
   { files: ["test/runner/fixtures/app/node_modules/**/*.js", "test/runner/fixtures/bundled/node_modules/lazy-package/*.js"], languageOptions: { sourceType: "commonjs", globals: node } },
   { files: ["test/runner/fixtures/bundled/app/**/*.js", "test/runner/fixtures/bundled/node_modules/@hotwired/**/*.js"], languageOptions: { sourceType: "module", globals: { ...browser, BUILT_BY: "readonly" } } }
