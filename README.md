@@ -199,6 +199,8 @@ jsdom does not have every browser API. There are three cases.
 
 ```js
 import "fake-indexeddb/auto"
+
+globalThis.setImmediate = callback => setTimeout(callback, 0)
 ```
 
 `test/rails_jsdom.esbuild.mjs`:
@@ -212,6 +214,8 @@ export default options => ({ ...options, inject: [page] })
 ```
 
 - The fake runs inside the page, so its timers run on the virtual clock and every action waits for it.
+- A fake must do its work on the page's timers. Some fakes find jsdom and take a timer from Node instead, and actions do not wait for that work.
+- fake-indexeddb takes Node's `setImmediate`. The second line of the file gives it one on the page's clock.
 - It loads with your JavaScript. An inline `<script>` in the page's HTML runs before it.
 
 **An object that only Node can make,** such as a class Node has and jsdom lacks, or a Web Worker on a real thread. Name a module in `test/test_helper.rb` after `require "rails_jsdom"`:

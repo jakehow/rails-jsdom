@@ -41,6 +41,8 @@ RailsJsdom.esbuild_config = "test/rails_jsdom.esbuild.mjs"
 rails-jsdom provides `Headers`, `Request`, `Response`, `structuredClone` and `crypto.subtle` from Node, and the stubs listed under [Limits](#limits). It installs no other fake. For anything else:
 
 - **A stub or a fake in plain JavaScript** (a few lines of your own, or a package such as `fake-indexeddb` for `indexedDB`): put it in a file, for example `test/rails_jsdom.page.js` with `import "fake-indexeddb/auto"`, and add that file's absolute path to `inject` in the `esbuild_config` module. An importmap app can set `esbuild_config` too. The file runs in the page with the app's JavaScript, so its timers are on the virtual clock.
+  - A fake must do its work on the page's timers. Some fakes find jsdom and take a timer from Node instead, and actions do not wait for that work.
+  - `fake-indexeddb` takes Node's `setImmediate`. Add `globalThis.setImmediate = callback => setTimeout(callback, 0)` to the same file to give it one on the page's clock.
 - **An object that only Node can make** (a class Node has and jsdom lacks, or a Web Worker on a real thread): set `RailsJsdom.page_setup = "test/rails_jsdom.page_setup.mjs"`. The module's default export is called in Node for every page, before the page's scripts, as `pageSetup(window, { track, session })`:
   - Put the object on `window`.
   - Pass every promise for work that ends outside the page to `track`, or actions will not wait for it.
