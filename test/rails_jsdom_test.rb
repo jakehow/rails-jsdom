@@ -46,6 +46,16 @@ class RailsJsdomTest < ActiveSupport::TestCase
     assert_equal({ entry: Rails.root.join("app/javascript/entry.js").to_s, esbuild: Rails.root.join("test/esbuild.config.mjs").to_s }, RailsJsdom.setup.slice(:entry, :esbuild))
   end
 
+  test ".setup points Node at the app's page_setup module" do
+    assert_equal Rails.root.join("test/rails_jsdom.page_setup.mjs").to_s, RailsJsdom.setup.fetch(:page_setup)
+  end
+
+  test ".setup sends no page_setup module unless the app names one" do
+    RailsJsdom.stubs(:page_setup).returns(nil)
+
+    assert_nil RailsJsdom.setup.fetch(:page_setup)
+  end
+
   test ".setup sends no controllers when the app registers its own" do
     RailsJsdom.register_controllers = false
 

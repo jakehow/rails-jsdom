@@ -328,7 +328,8 @@ test("jsdom still lacks the browser APIs the runtime adds", () => {
     isContentEditable: Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, "isContentEditable"),
     contentEditable: Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, "contentEditable"),
     formMethod: Object.getOwnPropertyDescriptor(window.HTMLButtonElement.prototype, "formMethod"),
-    Request: window.Request, Response: window.Response
+    Request: window.Request, Response: window.Response,
+    structuredClone: window.structuredClone, subtle: window.crypto.subtle, CryptoKey: window.CryptoKey
   }
 
   assert.deepEqual(Object.keys(missing).filter(name => missing[name] !== undefined), [])
@@ -351,6 +352,38 @@ test("Request and Response headers are instances of the page's Headers", async (
   const result = await runner.evaluate(`[new Request("${HOST}/x").headers instanceof Headers, new Response("x").headers instanceof Headers]`)
 
   assert.deepEqual(result, [true, true])
+})
+
+test("structuredClone copies a value deeply", async () => {
+  await runner.load("<p>Page</p>")
+  const result = await runner.evaluate("(() => { const original = { list: [1, { deep: true }] }; const copy = structuredClone(original); original.list[1].deep = false; return copy })()")
+
+  assert.deepEqual(result, { list: [1, { deep: true }] })
+})
+
+test("an action waits for crypto.subtle, which answers with one of the page's buffers", async () => {
+  await runner.load(`<p id="out">waiting</p><script>crypto.subtle.digest("SHA-256", new TextEncoder().encode("abc")).then(hash => { document.getElementById("out").textContent = [hash instanceof ArrayBuffer, Array.from(new Uint8Array(hash).slice(0, 4))].join(" ") })</script>`)
+
+  assert.match((await runner.snapshot()).html, /<p id="out">true 186,120,22,191<\/p>/)
+})
+
+test("crypto.subtle makes keys that are CryptoKeys, and signs and verifies with them", async () => {
+  await runner.load("<p>Page</p>")
+  const result = await runner.evaluate(`(async () => {
+    const key = await crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, true, ["sign", "verify"])
+    const data = new TextEncoder().encode("message")
+    const signature = await crypto.subtle.sign("HMAC", key, data)
+    return [key instanceof CryptoKey, signature.byteLength, await crypto.subtle.verify("HMAC", key, signature, data)]
+  })()`)
+
+  assert.deepEqual(result, [true, 32, true])
+})
+
+test("a crypto.subtle call that fails rejects in the page", async () => {
+  await runner.load("<p>Page</p>")
+  const result = await runner.evaluate(`crypto.subtle.digest("SHA-0", new Uint8Array(1)).catch(error => error.name)`)
+
+  assert.equal(result, "NotSupportedError")
 })
 
 test("timers run in order of time, then of scheduling, up to the horizon", async () => {

@@ -29,7 +29,7 @@ module RailsJsdom
 
   class << self
     attr_writer :command_timeout
-    attr_accessor :entry, :esbuild_config
+    attr_accessor :entry, :esbuild_config, :page_setup
     attr_writer :register_controllers, :hidden_selectors
 
     def hidden_selectors
@@ -55,13 +55,8 @@ module RailsJsdom
       {
         command: "setup",
         root: Rails.root.to_s,
-        controllers: controllers,
-        entry: app_path(entry),
-        esbuild: app_path(esbuild_config),
-        modules: modules,
-        missing: missing_modules,
-        stubs: remote_modules,
-        directories: directories,
+        **app_scripts,
+        **importmap_pins,
         horizon: TIMER_HORIZON,
         hidden: [ HIDDEN_SELECTOR, *hidden_selectors ].join(", ")
       }
@@ -106,6 +101,14 @@ module RailsJsdom
     end
 
     private
+
+    def app_scripts
+      { controllers: controllers, entry: app_path(entry), esbuild: app_path(esbuild_config), page_setup: app_path(page_setup) }
+    end
+
+    def importmap_pins
+      { modules: modules, missing: missing_modules, stubs: remote_modules, directories: directories }
+    end
 
     def key_entry(key)
       key.is_a?(Symbol) ? { key: key.to_s } : { text: key.to_s }

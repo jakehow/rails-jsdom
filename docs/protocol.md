@@ -60,7 +60,7 @@ Reads answer at once and do not change the page.
 
 | Command | Fields | Result |
 | --- | --- | --- |
-| `setup` | `root`, `controllers`, `entry`, `esbuild`, `modules`, `missing`, `stubs`, `directories`, `horizon`, `hidden` | `{}` once the Stimulus bundle is built. Sent once, first. See [Setup](#setup). |
+| `setup` | `root`, `controllers`, `entry`, `esbuild`, `page_setup`, `modules`, `missing`, `stubs`, `directories`, `horizon`, `hidden` | `{}` once the Stimulus bundle is built. Sent once, first. See [Setup](#setup). |
 | `snapshot` | *scope* | `{ html, text, url, title }`: the HTML and visible text of the page or scope, and the page's URL and title |
 | `query` | `strategy` (`"css"`, `"field"`, `"button"` or `"link"`), `locator` (or `null` for every element of that kind), *scope* | An array of [element descriptions](#element-descriptions) |
 | `read` | `handle` | One element description |
@@ -78,7 +78,7 @@ Reads answer at once and do not change the page.
 Actions change the page and carry a `sync` (see [Time](#time)). Before an action, Node catches up: it delivers the frames in `sync`, moves the clock forward to a time Ruby is ahead to, and runs the timers due by then without running later ones. After the action, Node settles the page before it replies:
 
 - It runs timers on the page's virtual clock, up to `horizon` milliseconds ahead.
-- It waits for every outstanding request to Rails.
+- It waits for every outstanding request to Rails, every task jsdom has queued for the page, every `crypto.subtle` call, and every promise the app's `page_setup` module has tracked.
 - It repeats both until the page is idle.
 
 An action fails if the page threw an error, rejected a promise, showed an unexpected dialog or never became idle.
@@ -108,6 +108,7 @@ An action fails if the page threw an error, rejected a promise, showed an unexpe
 | `controllers` | The directory of Stimulus controllers. Each `*_controller.js` is bundled under its identifier (`admin/user_panel_controller.js` is `admin--user-panel`) and registered on `window.Stimulus` as it appears on a page. `null` when the app registers its own: nothing is bundled from the directory, and errors from every Stimulus application on the page fail the action. |
 | `entry` | The app's entry module, for an app that bundles its JavaScript, or `null`. It runs on every page in place of the importmap's `application` module, and a bare `import()` that no pin resolves is bundled from `node_modules` instead of failing when it runs. An `import()` of a URL still loads only when it runs. |
 | `esbuild` | A module of the app, or `null`. Its default export receives the esbuild build options and returns them, or a promise of them, before the bundle is built. |
+| `page_setup` | A module of the app, or `null`. Node calls its default export for every page, before the page's scripts run, with the page's `window` and `{ track, session }`. `track(promise)` makes settling wait for the promise. `session` is a `Map` that lasts as long as the page's session, until `reset`. If the call returns a function, Node calls it when the page closes. |
 | `modules` | The importmap pins that resolve to local files, as `{ name: path }` |
 | `missing` | The local importmap pins whose file is not in the asset load path, as `{ name: file }`. Importing one throws an error that names the pin and its file when the import runs, unless a `pin_all_from` directory has a file of that name, which importmap-rails maps it to instead. |
 | `stubs` | The pin names that resolve to other hosts. They are bundled as empty modules. |

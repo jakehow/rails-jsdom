@@ -29,6 +29,7 @@ end
 - [Installation](#installation)
 - [Apps that bundle JavaScript (esbuild, Bun, Vite, webpack)](#apps-that-bundle-javascript-esbuild-bun-vite-webpack)
 - [Hiding by class](#hiding-by-class)
+- [Browser APIs that jsdom lacks](#browser-apis-that-jsdom-lacks)
 - [Writing tests](#writing-tests)
 - [API](#api)
 - [Action Cable and Turbo Stream broadcasts](#action-cable-and-turbo-stream-broadcasts)
@@ -45,7 +46,7 @@ end
 2. Node bundles your importmap's `application` module and your Stimulus controllers once with [esbuild](https://esbuild.github.io), from your app's own importmap, so the versions under test are the ones your app ships. An app that bundles its JavaScript names its [entry module](#apps-that-bundle-javascript-esbuild-bun-vite-webpack) instead.
 3. `visit` makes a real Rails request and loads the response into a jsdom window. Your `application` module runs, Turbo and Stimulus boot, and controllers connect in the same order as with `stimulus-loading` in a browser.
 4. Every `fetch` and `XMLHttpRequest` the page makes, including Turbo visits, form submissions, frames and direct uploads, is answered by Rails in the same process, with the test's session.
-5. After every action, the page **settles**: timers run on a virtual clock, Action Cable messages are delivered, and pending requests finish. Assertions then read the live DOM, so there is nothing to wait for.
+5. After every action, the page **settles**: timers run on a virtual clock, Action Cable messages are delivered, and pending requests and queued browser tasks finish. Assertions then read the live DOM, so there is nothing to wait for.
 6. JavaScript errors, unhandled rejections, Stimulus errors and unexpected dialogs fail the action that caused them.
 
 ## Results on 37signals' open-source apps
@@ -182,6 +183,60 @@ RailsJsdom.hidden_selectors = [ ".hide", "wa-dialog:not([open])" ]
 ```
 
 An element matching one of them is hidden, with everything inside it. Only list selectors that always hide what they match.
+
+## Browser APIs that jsdom lacks
+
+jsdom does not have every browser API. There are three cases.
+
+**Provided by rails-jsdom.** These need no setup:
+
+- From Node's own implementations: `Headers`, `Request`, `Response`, `structuredClone` and `crypto.subtle`.
+- As stubs that keep controllers working, such as `matchMedia`: see [Limitations](#limitations).
+
+**A fake written in plain JavaScript,** such as [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) for `indexedDB`. rails-jsdom installs none of these. Add the package to your `package.json`, import it in a file of your own, and name that file in `inject` in your [`esbuild_config`](#apps-that-bundle-javascript-esbuild-bun-vite-webpack). An importmap app can set `esbuild_config` too.
+
+`test/rails_jsdom.page.js`:
+
+```js
+import "fake-indexeddb/auto"
+
+globalThis.setImmediate = callback => setTimeout(callback, 0)
+```
+
+`test/rails_jsdom.esbuild.mjs`:
+
+```js
+import { fileURLToPath } from "node:url"
+
+const page = fileURLToPath(new URL("rails_jsdom.page.js", import.meta.url))
+
+export default options => ({ ...options, inject: [page] })
+```
+
+- The fake runs inside the page, so its timers run on the virtual clock and every action waits for it.
+- A fake must do its work on the page's timers. Some fakes find jsdom and take a timer from Node instead, and actions do not wait for that work.
+- fake-indexeddb takes Node's `setImmediate`. The second line of the file gives it one on the page's clock.
+- It loads with your JavaScript. An inline `<script>` in the page's HTML runs before it.
+
+**An object that only Node can make,** such as a class Node has and jsdom lacks, or a Web Worker on a real thread. Name a module in `test/test_helper.rb` after `require "rails_jsdom"`:
+
+```ruby
+RailsJsdom.page_setup = "test/rails_jsdom.page_setup.mjs"
+```
+
+Its default export runs in Node for every page, before any of the page's scripts:
+
+```js
+export default function pageSetup(window, { track, session }) {
+  window.CompressionStream = CompressionStream
+}
+```
+
+- **`window`** is the new page's window.
+- **`track(promise)`** makes every action wait for the promise, and returns it. Pass it all work that ends outside the page, such as a thread, a file read or one of Node's own timers. An action does not wait for work it is not told about.
+- **`session`** is a `Map` that lasts for the pages of one session in one test, and is empty in the next test. Keep in it what must outlive a `visit`, such as a fake database.
+- **Return a function** to run it when the page closes, for example to stop a thread.
+- An object from Node is not one of the page's own, so `instanceof` against a page class such as `Object` or `ArrayBuffer` is false for it. `crypto.subtle` already answers with the page's `ArrayBuffer`.
 
 ## Writing tests
 
@@ -321,7 +376,9 @@ CI needs Node and your app's npm packages before the tests run:
 
 See [what you lose](#trade-offs-compared-with-system-tests). In addition:
 
-- jsdom lacks some browser APIs, so the runtime stubs the common ones to keep controllers working: `matchMedia` never matches, `IntersectionObserver` and `ResizeObserver` never report, scrolling does nothing, stylesheets and images fire `load` without being fetched, and the clipboard, Fullscreen API, `DataTransfer`, a submit button's `formMethod`, `contentEditable` and form-associated custom elements are provided. The page behaves as a desktop browser without touch. A page that needs another missing API needs a small stub in your controller or test.
+- A page has no real time. A timeout of `Atomics.waitAsync` runs on the virtual clock, like every timer.
+
+- jsdom lacks some browser APIs, so the runtime stubs the common ones to keep controllers working: `matchMedia` never matches, `IntersectionObserver` and `ResizeObserver` never report, scrolling does nothing, stylesheets and images fire `load` without being fetched, and the clipboard, Fullscreen API, `DataTransfer`, a submit button's `formMethod`, `contentEditable` and form-associated custom elements are provided. The page behaves as a desktop browser without touch. Pages have no Web Workers and no `indexedDB`. For these and any other missing API, see [Browser APIs that jsdom lacks](#browser-apis-that-jsdom-lacks).
 - On a page loaded with `mount_html`, a link or form that leads to a full app page fails. Start such tests from a real page with `visit`.
 - Stimulus outlets are not tested yet.
 

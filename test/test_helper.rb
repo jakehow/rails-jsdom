@@ -15,3 +15,4 @@ require "mocha/minitest"
 require "rails_jsdom"
 
 RailsJsdom.hidden_selectors = [ ".is-hidden" ]
+RailsJsdom.page_setup = "test/rails_jsdom.page_setup.mjs"
