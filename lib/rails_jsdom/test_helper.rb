@@ -38,8 +38,8 @@ module RailsJsdom
   #
   # - `text:` the visible text includes a String, or matches a Regexp.
   # - `exact_text:` the visible text equals a String, or matches a Regexp.
-  # - `visible:` `true` (the default) only visible elements; `false` or
-  #   `:all` every element; `:hidden` only hidden ones.
+  # - `visible:` `true` or `:visible` (the default) only visible elements;
+  #   `false` or `:all` every element; `:hidden` only hidden ones.
   # - `with:` a field's current value.
   # - `checked:`, `unchecked:` a checkbox or radio button's state.
   # - `disabled:` `false` (the default for fields and buttons), `true`, or
@@ -325,6 +325,14 @@ module RailsJsdom
       rails_jsdom_find(Query.new("css", selector || "*", **filters), match)
     end
 
+    # Finds the one element whose `id` attribute equals `id` and matches the
+    # filters.
+    #
+    #   find_by_id("menu").click
+    def find_by_id(id, match: nil, **filters)
+      find(id: id, match: match, **filters)
+    end
+
     # The one field found by `locator` (see Locators) that matches the
     # filters, or the only field when `locator` is left out.
     #
@@ -461,14 +469,16 @@ module RailsJsdom
     end
 
     # Whether the page title includes `title`, or matches it when it is a
-    # Regexp.
-    def has_title?(title)
-      Query.like?(rails_jsdom_snapshot.fetch("title"), title)
+    # Regexp. With `exact: true`, whether the title equals a String.
+    def has_title?(title, exact: false)
+      actual = rails_jsdom_snapshot.fetch("title")
+      exact ? Query.same?(actual, title) : Query.like?(actual, title)
     end
 
-    # Whether the page title does not include `title`.
-    def has_no_title?(title)
-      !has_title?(title)
+    # Whether the page title does not include `title`, or with `exact: true`
+    # does not equal it.
+    def has_no_title?(title, exact: false)
+      !has_title?(title, exact: exact)
     end
 
     # Whether elements match the CSS `selector` and the filters: at least one,
@@ -514,6 +524,22 @@ module RailsJsdom
       rails_jsdom_matches(Query.new("button", locator, **filters)).empty?
     end
 
+    # Whether a select found by `locator` matches the filters. `selected:` is
+    # the text of its selected option, or an Array with the text of each
+    # selected option. `options:` is an Array with the text of every option,
+    # in order.
+    #
+    #   has_select?("Country", selected: "Mexico")
+    def has_select?(locator = nil, selected: nil, options: nil, **filters)
+      expected = { selected: selected && Array(selected), options: options }.compact
+      rails_jsdom_elements(Query.new("field", locator, type: "select", **filters)).any? { |select| rails_jsdom_select_matches?(select, expected) }
+    end
+
+    # Whether no select found by `locator` matches the filters.
+    def has_no_select?(locator = nil, **filters)
+      !has_select?(locator, **filters)
+    end
+
     # Whether a link found by `locator` matches the filters.
     def has_link?(locator = nil, count: nil, minimum: nil, maximum: nil, **filters)
       rails_jsdom_counted?(Query.new("link", locator, **filters), count, minimum, maximum)
@@ -553,14 +579,15 @@ module RailsJsdom
     end
 
     # Asserts that the page title includes `title`, or matches it when it is a
-    # Regexp.
-    def assert_title(title)
-      assert has_title?(title), "Expected the title to include #{title.inspect}, but it was #{rails_jsdom_snapshot.fetch("title").inspect}"
+    # Regexp. With `exact: true`, asserts that the title equals a String.
+    def assert_title(title, exact: false)
+      assert has_title?(title, exact: exact), "Expected the title to #{exact ? "be" : "include"} #{title.inspect}, but it was #{rails_jsdom_snapshot.fetch("title").inspect}"
     end
 
-    # Asserts that the page title does not include `title`.
-    def assert_no_title(title)
-      assert has_no_title?(title), "Expected the title not to include #{title.inspect}"
+    # Asserts that the page title does not include `title`, or with
+    # `exact: true` does not equal it.
+    def assert_no_title(title, exact: false)
+      assert has_no_title?(title, exact: exact), "Expected the title not to #{exact ? "be" : "include"} #{title.inspect}"
     end
 
     # Asserts that elements match the CSS `selector` and the filters: at least
@@ -678,13 +705,21 @@ module RailsJsdom
     end
 
     def rails_jsdom_take_over_pubsub # :nodoc:
-      @rails_jsdom_previous_pubsub = ActionCable.server.pubsub
+      @rails_jsdom_previous_pubsub = ActionCable.server.instance_variable_get(:@pubsub)
       @rails_jsdom_pubsub = CableAdapter.new(ActionCable.server)
       ActionCable.server.instance_variable_set(:@pubsub, @rails_jsdom_pubsub)
     end
 
     def rails_jsdom_restore_pubsub # :nodoc:
       ActionCable.server.instance_variable_set(:@pubsub, @rails_jsdom_previous_pubsub)
+    end
+
+    def rails_jsdom_assert_select(locator = nil, **filters) # :nodoc:
+      assert has_select?(locator, **filters), "Expected a select matching #{rails_jsdom_select_description(locator, filters)}"
+    end
+
+    def rails_jsdom_assert_no_select(locator = nil, **filters) # :nodoc:
+      assert has_no_select?(locator, **filters), "Expected no select matching #{rails_jsdom_select_description(locator, filters)}"
     end
 
     def rails_jsdom_close_cables # :nodoc:
@@ -755,6 +790,16 @@ module RailsJsdom
       else
         found.first
       end
+    end
+
+    def rails_jsdom_select_matches?(select, expected)
+      choices = select.all("option", visible: :all)
+      actual = { selected: choices.select(&:selected?).map(&:text), options: choices.map(&:text) }
+      expected.all? { |name, texts| actual.fetch(name) == texts }
+    end
+
+    def rails_jsdom_select_description(locator, filters)
+      [ locator.inspect, *filters.map { |name, expected| "#{name}: #{expected.inspect}" } ].join(", ")
     end
 
     def rails_jsdom_range(count, minimum, maximum)

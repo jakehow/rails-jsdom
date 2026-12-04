@@ -29,7 +29,7 @@ module RailsJsdom
       RailsJsdom.reject_options(others.keys)
       @strategy = strategy
       @locator = locator
-      @visible = visible
+      @visible = visible == :visible || visible
       disabled = false if disabled.nil? && DISABLED_BY_DEFAULT.include?(strategy)
       @filters = { text: text, exact_text: exact_text, with: with, checked: checked, unchecked: unchecked, disabled: disabled, href: href, type: type, id: id, class: classes && Array(classes) }.compact
     end

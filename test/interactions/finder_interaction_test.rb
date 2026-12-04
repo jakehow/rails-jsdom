@@ -270,4 +270,9 @@ class FinderInteractionTest < RailsJsdom::TestCase
   end
 
   CLASSED = %(<a id="room_1" class="room" href="#">Read</a><a id="room_2" class="room unread" href="#">Unread</a><input id="invite_url" value="invite">).freeze
+
+  test "find_by_id finds the element with that id, and takes filters" do
+    assert_equal "ul", find_by_id("cart").tag_name
+    assert_raises(RailsJsdom::Error) { find_by_id("cart", text: "No such text") }
+  end
 end
