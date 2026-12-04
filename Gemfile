@@ -11,6 +11,7 @@ group :development, :test do
   gem "mocha"
   gem "rake"
   gem "rdoc", require: false
+  gem "rspec-rails"
   gem "rubocop-minitest", require: false
   gem "rubocop-rails-omakase", require: false
   gem "simplecov", require: false

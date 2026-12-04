@@ -34,6 +34,29 @@ module RailsJsdom
       assert_file "test/interactions/.keep"
     end
 
+    test "requires the RSpec support after rspec/rails in an RSpec app" do
+      make_rspec_app
+      run_generator %w[--skip-npm]
+
+      assert_file "spec/rails_helper.rb", %r{require "rspec/rails"\nrequire "rails_jsdom/rspec"\n}
+    end
+
+    test "creates spec/interactions in an RSpec app" do
+      make_rspec_app
+      run_generator %w[--skip-npm]
+
+      assert_file "spec/interactions/.keep"
+      assert_no_file "test/interactions/.keep"
+    end
+
+    test "sets up Minitest in an app that has both a test helper and a Rails helper" do
+      write "spec/rails_helper.rb", %(require "rspec/rails"\n)
+      run_generator %w[--skip-npm]
+
+      assert_file "test/interactions/.keep"
+      assert_file "spec/rails_helper.rb", %(require "rspec/rails"\n)
+    end
+
     test "creates package.json with jsdom and esbuild when the app has none" do
       run_generator %w[--skip-npm]
 
@@ -124,6 +147,11 @@ module RailsJsdom
     end
 
     private
+
+    def make_rspec_app
+      FileUtils.rm_f(File.join(destination_root, "test/test_helper.rb"))
+      write "spec/rails_helper.rb", %(require "spec_helper"\nrequire "rspec/rails"\n)
+    end
 
     def write(relative, content)
       file = File.join(destination_root, relative)

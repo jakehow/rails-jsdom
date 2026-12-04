@@ -121,4 +121,41 @@ class AssertionInteractionTest < RailsJsdom::TestCase
       assert_no_link "Second page"
     end
   end
+
+  test "exact title predicates and assertions compare the whole title" do
+    assert has_title?("Forms", exact: true)
+    assert has_no_title?("Form", exact: true)
+    assert_title "Forms", exact: true
+    assert_no_title "Form", exact: true
+  end
+
+  test "exact title assertions say what the title was" do
+    messages = [ -> { assert_title "Form", exact: true }, -> { assert_no_title "Forms", exact: true } ].map { |assertion| assert_raises(Minitest::Assertion, &assertion).message }
+
+    assert_equal [ %(Expected the title to be "Form", but it was "Forms"), %(Expected the title not to be "Forms") ], messages
+  end
+
+  test "visible: :visible counts only visible elements, like the default" do
+    assert_equal [ 2, 2 ], [ all("#cart li", visible: :visible).size, all("#cart li").size ]
+  end
+
+  test "has_select? finds a select by its label" do
+    assert has_select?("Country")
+    assert has_no_select?("Nickname")
+  end
+
+  test "has_select? compares the selected option" do
+    assert has_select?("Country", selected: "Mexico")
+    assert has_no_select?("Country", selected: "Canada")
+  end
+
+  test "has_select? compares every selected option of a multiple select" do
+    assert has_select?("Colours", selected: [ "Red", "Green" ])
+    assert has_no_select?("Colours", selected: "Red")
+  end
+
+  test "has_select? compares the list of options" do
+    assert has_select?("Country", options: [ "Canada", "Mexico" ])
+    assert has_no_select?("Country", options: [ "Canada" ])
+  end
 end

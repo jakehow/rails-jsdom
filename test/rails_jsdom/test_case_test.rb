@@ -33,6 +33,17 @@ module RailsJsdom
       assert_same @previous_pubsub, ActionCable.server.pubsub
     end
 
+    test "setup and teardown work in an app without a cable configuration" do
+      ActionCable.server.instance_variable_set(:@pubsub, nil)
+      ActionCable.server.config.stubs(:cable).returns(nil)
+      @test_case.run_callbacks(:setup)
+      @test_case.run_callbacks(:teardown)
+
+      assert_nil ActionCable.server.instance_variable_get(:@pubsub)
+    ensure
+      ActionCable.server.instance_variable_set(:@pubsub, @previous_pubsub)
+    end
+
     test "teardown resets Node" do
       @test_case.run_callbacks(:setup)
       @bridge.expects(:reset)
