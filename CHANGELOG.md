@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 (2026-12-04)
+
+### Added
+
+- RSpec. `require "rails_jsdom/rspec"` after `rspec/rails` makes specs in `spec/interactions`, and specs with `type: :interaction`, interaction specs. They have the `have_text`, `have_content`, `have_selector`, `have_css`, `have_field`, `have_checked_field`, `have_unchecked_field`, `have_button`, `have_link`, `have_select`, `have_current_path` and `have_title` matchers and a `have_no_` form of each, and the matchers combine with `and` and `or`. The install generator sets up an app that has `spec/rails_helper.rb` and no `test/test_helper.rb`.
+- `find_by_id(id)` finds an element by its id.
+- `has_select?` and `has_no_select?` check for a select box, with `selected:` and `options:`.
+- `has_title?`, `has_no_title?`, `assert_title` and `assert_no_title` take `exact: true`.
+- `visible: :visible` means the same as `visible: true`.
+- A button with `commandfor` and a `command` of `show-modal`, `close` or `request-close` opens or closes its `<dialog>`, as in a browser. jsdom does not do this.
+
+### Fixed
+
+- An app with no `config/cable.yml` no longer fails in the setup of every test.
+
 ## 0.4.0 (2026-12-03)
 
 ### Added
