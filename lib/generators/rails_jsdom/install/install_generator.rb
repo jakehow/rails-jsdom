@@ -24,13 +24,20 @@ module RailsJsdom
       class_option :skip_npm, type: :boolean, default: false, desc: "Add jsdom and esbuild to package.json without running npm install"
 
       # Requires the library in `test/test_helper.rb`, after `rails/test_help`.
+      # In an app that has `spec/rails_helper.rb` and no `test/test_helper.rb`,
+      # requires `rails_jsdom/rspec` there instead, after `rspec/rails`.
       def require_library
-        inject_into_file "test/test_helper.rb", "require \"rails_jsdom\"\n", after: %r{require ["']rails/test_help["']\n}
+        if rspec?
+          inject_into_file "spec/rails_helper.rb", "require \"rails_jsdom/rspec\"\n", after: %r{require ["']rspec/rails["']\n}
+        else
+          inject_into_file "test/test_helper.rb", "require \"rails_jsdom\"\n", after: %r{require ["']rails/test_help["']\n}
+        end
       end
 
-      # Creates `test/interactions`, where interaction tests live.
+      # Creates `test/interactions`, where interaction tests live, or
+      # `spec/interactions` in an RSpec app.
       def create_interactions_directory
-        create_file "test/interactions/.keep", ""
+        create_file "#{rspec? ? "spec" : "test"}/interactions/.keep", ""
       end
 
       # Adds jsdom and esbuild to the development dependencies in
@@ -69,6 +76,10 @@ module RailsJsdom
       end
 
       private
+
+      def rspec?
+        File.exist?(path("spec/rails_helper.rb")) && !File.exist?(path("test/test_helper.rb"))
+      end
 
       def npm_settings
         settings = File.exist?(path(".npmrc")) ? File.read(path(".npmrc")) : ""
