@@ -369,3 +369,29 @@ test("click without a locator fails when nothing, or more than one element, of i
   await assert.rejects(act("click", null, { kind: "link" }), /any element of that kind matches 2 elements/)
   await assert.rejects(act("click", null, { kind: null, scope: [{ css: "#empty" }] }), /unable to find any element of that kind/)
 })
+
+test("a button with commandfor opens and closes its dialog and sends the command event", async () => {
+  await runner.load(`<dialog id="d"><button id="x" commandfor="d" command="close">Close</button><button id="r" commandfor="d" command="request-close">Cancel</button></dialog>
+    <button id="o" commandfor="d" command="show-modal">Open</button><button id="c" commandfor="d" command="--custom"><span id="inner">Custom</span></button><button id="p" commandfor="plain">Plain</button><p id="plain"></p>`)
+  await runner.evaluate(`window.seen = []; for (const id of ["d", "plain"]) document.getElementById(id).addEventListener("command", event => window.seen.push([id, event.command, event.source.id]))`)
+  const opened = []
+  for (const id of ["o", "o", "inner", "p", "x", "o", "r"]) {
+    await act("click", `#${id}`)
+    opened.push(await read("d.open"))
+  }
+
+  assert.deepEqual([opened, await read("window.seen")], [[true, true, true, true, false, true, false], [["d", "show-modal", "o"], ["d", "show-modal", "o"], ["d", "--custom", "c"], ["plain", "", "p"], ["d", "close", "x"], ["d", "show-modal", "o"], ["d", "request-close", "r"]]])
+})
+
+test("a command does nothing when the button is disabled, the click or the command or cancel event is prevented, or the target is missing", async () => {
+  await runner.load(`<dialog id="d" open><button id="r" commandfor="d" command="request-close">Cancel</button><button id="x" commandfor="d" command="close">Close</button><button id="k" commandfor="d" command="close">Kept</button></dialog>
+    <button id="off" commandfor="d" command="close" disabled>Off</button><button id="gone" commandfor="missing" command="close">Gone</button>`)
+  await runner.evaluate(`
+    d.addEventListener("cancel", event => event.preventDefault())
+    k.addEventListener("click", event => event.preventDefault())
+    d.addEventListener("command", event => { if (event.source.id === "x") event.preventDefault() })
+    off.click()`)
+  for (const id of ["r", "x", "k", "gone"]) await act("click", `#${id}`)
+
+  assert.equal(await read("d.open"), true)
+})
