@@ -17,6 +17,7 @@ const typeInto = async (keys, selector) => {
 const type = (keys, selector) => selector ? runner.evaluate(`document.querySelector("${selector}").focus()`).then(() => runner.run({ command: "send_keys", keys })) : runner.run({ command: "send_keys", keys })
 const text = value => ({ text: value })
 const key = (name, modifiers) => modifiers ? { key: name, modifiers } : { key: name }
+const file = (name, content) => ({ name, type: "text/plain", base64: Buffer.from(content).toString("base64") })
 
 async function waitFor(condition) {
   while (!condition()) await new Promise(resolve => setTimeout(resolve, 1))
@@ -144,6 +145,22 @@ test("space presses a focused button or checkbox", async () => {
   await type([key("space")], "#c")
 
   assert.deepEqual(await read("[pressed, c.checked]"), [true, true])
+})
+
+test("space on a focused file field opens the file chooser", async () => {
+  await runner.load(`<label for="f">Document</label><input type="file" id="f">`)
+  await runner.run({ command: "expect_file_chooser", files: [file("a.txt", "a")] })
+  await type([key("space")], "#f")
+
+  assert.deepEqual([await runner.run({ command: "file_chooser_opened" }), await read("[...f.files].map(file => file.name)")], [true, ["a.txt"]])
+})
+
+test("enter on a focused file field opens the file chooser", async () => {
+  await runner.load(`<form action="/a"><label for="f">Document</label><input type="file" id="f" name="f"></form>`)
+  await runner.run({ command: "expect_file_chooser", files: [file("a.txt", "a")] })
+  await type([key("enter")], "#f")
+
+  assert.deepEqual([await runner.run({ command: "file_chooser_opened" }), await read("[...f.files].map(file => file.name)"), runner.requests.length], [true, ["a.txt"], 0])
 })
 
 test("arrow keys, home and end step range and number fields", async () => {
