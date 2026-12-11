@@ -163,6 +163,16 @@ test("enter on a focused file field opens the file chooser", async () => {
   assert.deepEqual([await runner.run({ command: "file_chooser_opened" }), await read("[...f.files].map(file => file.name)"), runner.requests.length], [true, ["a.txt"], 0])
 })
 
+test("space and enter on a file field open no file chooser when its click is prevented or the field is disabled", async () => {
+  await runner.load(`<input type="file" id="p"><input type="file" id="d" disabled>`)
+  await runner.evaluate(`p.addEventListener("click", event => event.preventDefault())`)
+  await runner.run({ command: "expect_file_chooser", files: [file("a.txt", "a")] })
+  await type([key("space"), key("enter")], "#p")
+  await type([key("space"), key("enter")], "#d")
+
+  assert.deepEqual([await runner.run({ command: "file_chooser_opened" }), await read("p.files.length + d.files.length")], [false, 0])
+})
+
 test("arrow keys, home and end step range and number fields", async () => {
   await runner.load(`<input type="range" id="r" min="2" max="8" value="5"><input type="range" id="d" value="50"><input type="number" id="n" value="1">`)
   await type([key("right"), key("up"), key("left")], "#r")

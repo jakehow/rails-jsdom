@@ -81,7 +81,7 @@ jsdom runs the DOM and JavaScript but does not lay out or paint pages. Keep a fe
 
 **Partly supported**
 
-- **Keyboard input.** `send_keys` performs the common browser actions: typing, Backspace, Enter, Space, Tab, and the arrow keys, Home and End in range and number fields. In a contenteditable each key fires `beforeinput` and `input` and edits at the caret. Moving the caret with keys, selecting text and OS shortcuts are not supported.
+- **Keyboard input.** `send_keys` performs the common browser actions: typing, Backspace, Enter, Space, Tab, and the arrow keys, Home and End in range and number fields. Space and Enter on a focused file field open its file chooser. In a contenteditable each key fires `beforeinput` and `input` and edits at the caret. Moving the caret with keys, selecting text and OS shortcuts are not supported.
 - **Several users.** Each `using_session` has its own cookies, page and storage, but pages do not run at the same time: a page receives what happened while it was in the background when the test returns to it.
 
 **Not supported yet**
@@ -311,7 +311,7 @@ The full API reference is at **[jakehow.github.io/rails-jsdom](https://jakehow.g
 | [`check`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-check), [`uncheck`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-uncheck) | ✅ |  |
 | [`choose`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-choose) | ✅ |  |
 | [`select`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-select), [`unselect`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-unselect) | ✅ |  |
-| [`attach_file`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-attach_file) | ✅ | Forms submit files to Rails as multipart requests. The block form, `attach_file(paths) { click_on "Upload" }`, answers the file chooser a script opens. Hidden file fields work, so `make_visible:` raises an error that says to remove it |
+| [`attach_file`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-attach_file) | ✅ | Forms submit files to Rails as multipart requests. The block form, `attach_file(paths) { click_on "Upload" }`, answers the file chooser that the block opens: by a script, by a click on the field, or by Space or Enter on the focused field, `attach_file(paths) { send_keys :space }`. Hidden file fields work, so `make_visible:` raises an error that says to remove it |
 | [`send_keys`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-send_keys) | ✅ | Keys perform the common browser default actions; typing happens at the end of the value, with no caret or selection. Key names are the system test ones, including `:arrow_down` and `:return` |
 | [`within`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-within) | ✅ | CSS selector or an element from `find`; also scopes `assert_dom` |
 | [`within_fieldset`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-within_fieldset), [`within_table`](https://jakehow.github.io/rails-jsdom/RailsJsdom/TestHelper.html#method-i-within_table) | ✅ |  |
