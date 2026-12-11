@@ -92,6 +92,26 @@ class UploadInteractionTest < RailsJsdom::TestCase
     assert_selector "[data-file-picker-target=preview] img[src^='blob:']"
   end
 
+  test "attach_file with a block answers the file chooser that space opens on a file field reached with tab" do
+    visit new_upload_path
+    find_link("Second page").send_keys(:tab)
+    attach_file("#{FILES}/hello.txt") { send_keys :space }
+    click_on "Upload"
+
+    assert_selector "#chosen", text: "hello.txt"
+    assert_selector "#uploaded li", text: "hello.txt text/plain 6"
+  end
+
+  test "attach_file with a block answers the file chooser that enter opens on a file field reached with tab" do
+    visit new_upload_path
+    find_link("Second page").send_keys(:tab)
+    attach_file("#{FILES}/hello.txt") { send_keys :enter }
+    click_on "Upload"
+
+    assert_selector "#chosen", text: "hello.txt"
+    assert_selector "#uploaded li", text: "hello.txt text/plain 6"
+  end
+
   test "attach_file with a block raises when the block opens no file chooser" do
     visit new_upload_path
     error = assert_raises(RailsJsdom::Error) { attach_file("#{FILES}/hello.txt") { fill_in "Caption", with: "Trip" } }
