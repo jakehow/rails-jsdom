@@ -20,6 +20,10 @@ module RailsJsdom
       call(command: "reset") if started?
     end
 
+    def stop
+      terminate if started?
+    end
+
     private
 
     def start
@@ -34,7 +38,7 @@ module RailsJsdom
       error.close
     end
 
-    def stop
+    def terminate
       @input.close
       @output.close
       Process.kill("TERM", @process.pid) if @process&.alive?

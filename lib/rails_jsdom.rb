@@ -51,6 +51,10 @@ module RailsJsdom
       bridges[Process.pid] ||= Bridge.new(command: [ "node", RUNNER ], setup: setup, logger: Rails.logger)
     end
 
+    def stop # :nodoc:
+      bridges[Process.pid]&.stop
+    end
+
     def setup
       {
         command: "setup",
@@ -154,5 +158,6 @@ require_relative "rails_jsdom/element"
 require_relative "rails_jsdom/test_helper"
 require_relative "rails_jsdom/page"
 require_relative "rails_jsdom/test_case"
+require_relative "rails_jsdom/stop_reporter"
 
 ActionCable::Server::Base.prepend(RailsJsdom::CableServer::Takeover)

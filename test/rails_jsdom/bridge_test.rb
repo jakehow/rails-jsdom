@@ -110,6 +110,20 @@ module RailsJsdom
       @bridge.call(command: "click")
     end
 
+    test "#stop stops Node once Node runs" do
+      Open3.stubs(:popen3).returns(node(results(nil, nil)))
+      @bridge.call(command: "click")
+      @bridge.stop
+
+      assert_not @bridge.started?
+    end
+
+    test "#stop leaves Node unstarted before the first message" do
+      Open3.expects(:popen3).never
+
+      @bridge.stop
+    end
+
     test "#started? is false before the first message" do
       assert_not @bridge.started?
     end

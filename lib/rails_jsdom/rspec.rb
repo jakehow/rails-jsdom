@@ -26,6 +26,7 @@ require_relative "rspec/example_group"
 
 RSpec.configure do |config|
   config.include RailsJsdom::RSpec::ExampleGroup, type: :interaction
+  config.after(:suite) { RailsJsdom.stop }
   config.define_derived_metadata(file_path: %r{/spec/interactions/}) do |metadata|
     metadata[:type] ||= :interaction
   end

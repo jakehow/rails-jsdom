@@ -21,6 +21,21 @@ class RailsJsdomTest < ActiveSupport::TestCase
     assert_same RailsJsdom.bridge, RailsJsdom.bridge
   end
 
+  test ".stop stops this process's bridge" do
+    Process.stubs(:pid).returns(-104)
+    RailsJsdom::Bridge.stubs(:new).returns(bridge = mock)
+    RailsJsdom.bridge
+    bridge.expects(:stop)
+
+    RailsJsdom.stop
+  end
+
+  test ".stop does nothing in a process without a bridge" do
+    Process.stubs(:pid).returns(-105)
+
+    assert_nil RailsJsdom.stop
+  end
+
   test ".setup points Node at the application and its Stimulus controllers" do
     expected = { command: "setup", root: Rails.root.to_s, controllers: Rails.root.join("app/javascript/controllers").to_s, horizon: RailsJsdom::TIMER_HORIZON, hidden: "#{RailsJsdom::HIDDEN_SELECTOR}, .is-hidden" }
 
