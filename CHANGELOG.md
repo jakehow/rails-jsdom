@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1 (2026-12-15)
+
+### Fixed
+
+- With jsdom 31.3, every visit failed with "Cannot find module 'jsdom/lib/generated/idl/utils.js'", because jsdom renamed that file. jsdom 31.0 to 31.3 now work.
+- A test run no longer hangs after its last test when a test that forks shares a process with an interaction test. The `debug` gem then waits at exit for child processes, and the Node process was one that ended only with the test process. Node now stops when the tests are done, in each parallel worker, in Minitest and in RSpec.
+- `send_keys :space` and `send_keys :enter` on a focused file field open the file chooser, as in a browser, so `attach_file(path) { send_keys :space }` works.
+- Pages receive broadcasts on Rails `main`, which sends them to the cable socket already encoded, with `raw_transmit`. Released Rails is not affected.
+
 ## 0.5.0 (2026-12-04)
 
 ### Added
