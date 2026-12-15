@@ -228,6 +228,14 @@ module RailsJsdom
       assert_equal 1, connection.events.count(:close)
     end
 
+    test "a message Rails has already encoded is queued as it is" do
+      open_socket
+      @frames.clear
+      @socket.raw_transmit('{"identifier":"room","message":"hi"}')
+
+      assert_equal [ { socket: 1, data: '{"identifier":"room","message":"hi"}' } ], @frames
+    end
+
     test "nothing is transmitted once the connection is closed" do
       open_socket
       @socket.close_by_page

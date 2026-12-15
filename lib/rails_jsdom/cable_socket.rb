@@ -143,6 +143,8 @@ module RailsJsdom
       @outbox << { socket: @id, data: text } if open?
     end
 
+    alias raw_transmit deliver
+
     def close(*)
       shut(1000) if open?
     end
