@@ -1,9 +1,12 @@
 "use strict"
 
+const fs = require("node:fs")
+const path = require("node:path")
 const { test, before, beforeEach } = require("node:test")
 const assert = require("node:assert/strict")
 const { JSDOM } = require("jsdom")
-const { implForWrapper } = require("jsdom/lib/generated/idl/utils.js")
+const library = path.dirname(require.resolve("jsdom"))
+const { implForWrapper } = require(["generated/idl/webidl2js-api.js", "generated/idl/utils.js"].map(name => path.join(library, name)).find(file => fs.existsSync(file)))
 const { connect, prepare, clear } = require("./support")
 
 const runner = connect()
